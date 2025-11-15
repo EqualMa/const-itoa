@@ -1,5 +1,6 @@
 #![allow(non_snake_case)]
 #![allow(clippy::cast_lossless)]
+#![expect(clippy::legacy_numeric_constants)]
 
 macro_rules! test {
     ($($name:ident($value:expr, $expected:expr))*) => {

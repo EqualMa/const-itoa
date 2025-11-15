@@ -1,6 +1,7 @@
 #![feature(test)]
 #![allow(non_snake_case)]
 #![allow(clippy::cast_lossless)]
+#![expect(clippy::legacy_numeric_constants)]
 
 extern crate test;
 

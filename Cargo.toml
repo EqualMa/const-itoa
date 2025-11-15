@@ -1,6 +1,6 @@
 [package]
 name = "const-itoa"
-version = "1.0.15"
+version = "0.1.0"
 authors = [
     # 
     "David Tolnay <dtolnay@gmail.com>",

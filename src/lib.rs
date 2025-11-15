@@ -86,7 +86,7 @@ impl Buffer {
     /// for efficiency.
     #[inline]
     #[cfg_attr(feature = "no-panic", no_panic)]
-    pub fn new() -> Buffer {
+    pub const fn new() -> Buffer {
         let bytes = [MaybeUninit::<u8>::uninit(); i128::MAX_STR_LEN];
         Buffer { bytes }
     }
@@ -114,6 +114,9 @@ pub trait Integer: private::Sealed {
     /// produce on the current target platform.
     const MAX_STR_LEN: usize;
 }
+
+/// Const version of `T: Integer`
+struct ConstInteger<T>(T);
 
 // Seal to prevent downstream implementations of the Integer trait.
 mod private {
@@ -143,16 +146,24 @@ macro_rules! impl_Integer {
         impl private::Sealed for $t {
             type Buffer = [MaybeUninit<u8>; $max_len];
 
-            #[allow(unused_comparisons)]
             #[inline]
             #[cfg_attr(feature = "no-panic", no_panic)]
             fn write(self, buf: &mut [MaybeUninit<u8>; $max_len]) -> &str {
-                let is_nonnegative = self >= 0;
+                ConstInteger(self).write(buf)
+            }
+        }
+
+        impl ConstInteger<$t> {
+            #[allow(unused_comparisons)]
+            #[inline]
+            pub const fn write(self, buf: &mut [MaybeUninit<u8>; $max_len]) -> &str {
+                let Self(this) = self;
+                let is_nonnegative = this >= 0;
                 let mut n = if is_nonnegative {
-                    self as $large_unsigned
+                    this as $large_unsigned
                 } else {
                     // Convert negative number to positive by summing 1 to its two's complement.
-                    (!(self as $large_unsigned)).wrapping_add(1)
+                    (!(this as $large_unsigned)).wrapping_add(1)
                 };
                 let mut curr = buf.len();
                 let buf_ptr = buf.as_mut_ptr() as *mut u8;
@@ -237,6 +248,17 @@ macro_rules! impl_Integer_size {
                 (self as $primitive).write(buf)
             }
         }
+
+        #[cfg(target_pointer_width = $width)]
+        impl ConstInteger<$t> {
+            #[inline]
+            const fn write(
+                self,
+                buf: &mut [MaybeUninit<u8>; <$t as Integer>::MAX_STR_LEN],
+            ) -> &str {
+                ConstInteger(self.0 as $primitive).write(buf)
+            }
+        }
     };
 }
 
@@ -256,16 +278,25 @@ macro_rules! impl_Integer128 {
         impl private::Sealed for $t {
             type Buffer = [MaybeUninit<u8>; $max_len];
 
-            #[allow(unused_comparisons)]
             #[inline]
             #[cfg_attr(feature = "no-panic", no_panic)]
             fn write(self, buf: &mut [MaybeUninit<u8>; $max_len]) -> &str {
-                let is_nonnegative = self >= 0;
+                ConstInteger(self).write(buf)
+            }
+        }
+
+        impl ConstInteger<$t> {
+            #[allow(unused_comparisons)]
+            #[inline]
+            #[cfg_attr(feature = "no-panic", no_panic)]
+            pub const fn write(self, buf: &mut [MaybeUninit<u8>; $max_len]) -> &str {
+                let Self(this) = self;
+                let is_nonnegative = this >= 0;
                 let n = if is_nonnegative {
-                    self as u128
+                    this as u128
                 } else {
                     // Convert negative number to positive by summing 1 to its two's complement.
-                    (!(self as u128)).wrapping_add(1)
+                    (!(this as u128)).wrapping_add(1)
                 };
                 let mut curr = buf.len();
                 let buf_ptr = buf.as_mut_ptr() as *mut u8;
@@ -275,7 +306,7 @@ macro_rules! impl_Integer128 {
                 let buf1 = unsafe {
                     buf_ptr.add(curr - u64::MAX_STR_LEN) as *mut [MaybeUninit<u8>; u64::MAX_STR_LEN]
                 };
-                curr -= rem.write(unsafe { &mut *buf1 }).len();
+                curr -= ConstInteger(rem).write(unsafe { &mut *buf1 }).len();
 
                 if n != 0 {
                     // Memset the base10 leading zeros of rem.
@@ -291,7 +322,7 @@ macro_rules! impl_Integer128 {
                         buf_ptr.add(curr - u64::MAX_STR_LEN)
                             as *mut [MaybeUninit<u8>; u64::MAX_STR_LEN]
                     };
-                    curr -= rem.write(unsafe { &mut *buf2 }).len();
+                    curr -= ConstInteger(rem).write(unsafe { &mut *buf2 }).len();
 
                     if n != 0 {
                         // Memset the leading zeros.
@@ -327,3 +358,70 @@ macro_rules! impl_Integer128 {
 
 impl_Integer128!(i128[len = 40]);
 impl_Integer128!(u128[len = 39]);
+
+/// Const version of [`Buffer::format()`].
+///
+/// ```
+/// let mut buffer = itoa::Buffer::new();
+/// let printed = buffer.format(1234i16);
+/// assert_eq!(printed, "1234");
+///
+/// # const { macro_rules! assert_eq {($a:expr,$b:expr)=>{{mod __b {pub const VAL: &[u8] = $b.as_bytes();}assert!(matches!($a.as_bytes(), __b::VAL))}}}
+/// let mut buffer = itoa::Buffer::new();
+/// let printed = itoa::Format(&mut buffer, 1234u16).call_once();
+/// assert_eq!(printed, "1234");
+///
+/// let mut buffer = [std::mem::MaybeUninit::<u8>::uninit(); <i128 as itoa::Integer>::MAX_STR_LEN];
+/// let printed = itoa::Format(&mut buffer, -1234i128).call_once();
+/// assert_eq!(printed, "-1234");
+/// # }
+/// ```
+pub struct Format<'a, B, T>(pub &'a mut B, pub T);
+
+macro_rules! impl_fns {
+    (
+        type $T:ident = each_of!$each_of:tt;
+
+        $($rest:tt)*
+    ) => {
+        impl_fns! { @impl $T $each_of {$($rest)*} }
+    };
+    (@impl $T:ident [$($Ty:ty),* $(,)?] $impl_body:tt) => {$(
+        const _: () = {
+            type $T = $Ty;
+            const _: () = $impl_body;
+        };
+    )*};
+}
+impl_fns!(
+    type I = each_of![
+        i8, u8, i16, u16, i32, u32, i64, u64, //
+        isize, usize, //
+        i128, u128, //
+    ];
+
+    impl<'a> Format<'a, [MaybeUninit<u8>; <I as Integer>::MAX_STR_LEN], I> {
+        pub const fn call_once(self) -> &'a str {
+            let Self(buf, i) = self;
+
+            ConstInteger(i).write(buf)
+        }
+    }
+
+    impl<'a> Format<'a, Buffer, I> {
+        /// Const version of [`Buffer::format()`].
+        pub const fn call_once(self) -> &'a str {
+            let Self(buf, i) = self;
+            let i = ConstInteger(i);
+
+            let string = i.write(unsafe {
+                &mut *(&mut buf.bytes as *mut [MaybeUninit<u8>; i128::MAX_STR_LEN]
+                    as *mut <I as private::Sealed>::Buffer)
+            });
+            if string.len() > I::MAX_STR_LEN {
+                unsafe { hint::unreachable_unchecked() };
+            }
+            string
+        }
+    }
+);

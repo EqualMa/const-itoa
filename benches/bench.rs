@@ -5,6 +5,8 @@
 
 extern crate test;
 
+extern crate const_itoa as itoa;
+
 macro_rules! benches {
     ($($name:ident($value:expr))*) => {
         mod bench_itoa_format {

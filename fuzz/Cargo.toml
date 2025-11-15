@@ -10,7 +10,7 @@ cargo-fuzz = true
 
 [dependencies]
 arbitrary = { version = "1", features = ["derive"] }
-itoa = { path = ".." }
+itoa = { path = "..", package = "const-itoa" }
 libfuzzer-sys = "0.4"
 
 [[bin]]

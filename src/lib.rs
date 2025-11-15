@@ -19,7 +19,7 @@
 //!
 //! ```
 //! fn main() {
-//!     let mut buffer = itoa::Buffer::new();
+//!     let mut buffer = const_itoa::Buffer::new();
 //!     let printed = buffer.format(128u64);
 //!     assert_eq!(printed, "128");
 //! }
@@ -56,7 +56,7 @@ use no_panic::no_panic;
 /// # Example
 ///
 /// ```
-/// let mut buffer = itoa::Buffer::new();
+/// let mut buffer = const_itoa::Buffer::new();
 /// let printed = buffer.format(1234);
 /// assert_eq!(printed, "1234");
 /// ```
@@ -108,7 +108,7 @@ impl Buffer {
     }
 }
 
-/// An integer that can be written into an [`itoa::Buffer`][Buffer].
+/// An integer that can be written into an [`const_itoa::Buffer`][Buffer].
 ///
 /// This trait is sealed and cannot be implemented for types outside of itoa.
 pub trait Integer: private::Sealed {
@@ -368,17 +368,17 @@ impl_Integer128!(u128[len = 39]);
 /// Const version of [`Buffer::format()`].
 ///
 /// ```
-/// let mut buffer = itoa::Buffer::new();
+/// let mut buffer = const_itoa::Buffer::new();
 /// let printed = buffer.format(1234i16);
 /// assert_eq!(printed, "1234");
 ///
 /// # const { macro_rules! assert_eq {($a:expr,$b:expr)=>{{mod __b {pub const VAL: &[u8] = $b.as_bytes();}assert!(matches!($a.as_bytes(), __b::VAL))}}}
-/// let mut buffer = itoa::Buffer::new();
-/// let printed = itoa::Format(&mut buffer, 1234u16).call_once();
+/// let mut buffer = const_itoa::Buffer::new();
+/// let printed = const_itoa::Format(&mut buffer, 1234u16).call_once();
 /// assert_eq!(printed, "1234");
 ///
-/// let mut buffer = [std::mem::MaybeUninit::<u8>::uninit(); <i128 as itoa::Integer>::MAX_STR_LEN];
-/// let printed = itoa::Format(&mut buffer, -1234i128).call_once();
+/// let mut buffer = [std::mem::MaybeUninit::<u8>::uninit(); <i128 as const_itoa::Integer>::MAX_STR_LEN];
+/// let printed = const_itoa::Format(&mut buffer, -1234i128).call_once();
 /// assert_eq!(printed, "-1234");
 /// # }
 /// ```

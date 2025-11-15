@@ -1,5 +1,5 @@
 [package]
-name = "itoa"
+name = "const-itoa"
 version = "1.0.15"
 authors = ["David Tolnay <dtolnay@gmail.com>"]
 categories = ["value-formatting", "no-std", "no-std::no-alloc"]

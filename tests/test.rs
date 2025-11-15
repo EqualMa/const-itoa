@@ -2,6 +2,8 @@
 #![allow(clippy::cast_lossless)]
 #![expect(clippy::legacy_numeric_constants)]
 
+extern crate const_itoa as itoa;
+
 macro_rules! test {
     ($($name:ident($value:expr, $expected:expr))*) => {
         $(
